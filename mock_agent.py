@@ -6,6 +6,7 @@ import uuid
 import argparse
 import re
 import sys
+import asyncio
 from typing import Union
 
 from scheams import LLMOutputDelta, ChoiceDelta, LLMOutputChunk, StreamEvent, ToolCall, ToolResult, Function, Usage
@@ -62,7 +63,7 @@ class MockAgent:
         
         return full_text
 
-    def stream(self):
+    async def stream(self):
         """
         主要的生成器方法，用于按顺序产生统一的 StreamEvent 事件流。
         """
@@ -140,7 +141,7 @@ class MockAgent:
 
         yield "data: [DONE]\n\n"
 
-def run_agent_cli(args):
+async def run_agent_cli(args):
     """
     运行 Agent 的 CLI，并以用户友好的、真正流式的方式打印输出。
     """
@@ -152,7 +153,7 @@ def run_agent_cli(args):
     is_reasoning_started = False
     is_content_started = False
 
-    for event_str in mock_agent.stream():
+    async for event_str in mock_agent.stream():
         if args.verbose:
             print(f"\033[90m{event_str.strip()}\033[0m")
 
@@ -228,4 +229,4 @@ if __name__ == '__main__':
         exit(1)
 
     args = parser.parse_args()
-    run_agent_cli(args)
+    asyncio.run(run_agent_cli(args))
