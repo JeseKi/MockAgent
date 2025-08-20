@@ -36,7 +36,7 @@ class MockAgent:
         else:
             return round(random.uniform(1.0, 1000.0), 2)
 
-    def _stream_text_chunks(self, chat_id: str, model_name: str, created_time: int, field_name: str, span_wrapper: bool = False):
+    async def _stream_text_chunks(self, chat_id: str, model_name: str, created_time: int, field_name: str, span_wrapper: bool = False):
         full_text = ""
         
         if span_wrapper:
@@ -56,12 +56,10 @@ class MockAgent:
                 
             full_text += chunk_text
             yield chunk_text
-            asyncio.run(asyncio.sleep(self.sleep_time))
+            await asyncio.sleep(self.sleep_time)
 
         if span_wrapper:
             yield '</span>'
-        
-        return full_text
 
     async def stream(self) -> AsyncGenerator[StreamEvent, None]:
         """
@@ -79,7 +77,7 @@ class MockAgent:
             
             # 1. 流式输出 'reasoning_content'
             full_reasoning = ""
-            for chunk in self._stream_text_chunks(chat_id, model_name, created_time, 'reasoning_content', span_wrapper=True):
+            async for chunk in self._stream_text_chunks(chat_id, model_name, created_time, 'reasoning_content', span_wrapper=True):
                 full_reasoning += chunk
                 delta = LLMOutputDelta(reasoning_content=chunk)
                 choice = ChoiceDelta(delta=delta)
@@ -89,7 +87,7 @@ class MockAgent:
 
             # 2. 流式输出 'content'
             full_content = ""
-            for chunk in self._stream_text_chunks(chat_id, model_name, created_time, 'content'):
+            async for chunk in self._stream_text_chunks(chat_id, model_name, created_time, 'content'):
                 full_content += chunk
                 delta = LLMOutputDelta(content=chunk)
                 choice = ChoiceDelta(delta=delta)
