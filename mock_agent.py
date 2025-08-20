@@ -56,7 +56,7 @@ class MockAgent:
                 
             full_text += chunk_text
             yield chunk_text
-            time.sleep(self.sleep_time)
+            asyncio.run(asyncio.sleep(self.sleep_time))
 
         if span_wrapper:
             yield '</span>'
@@ -127,7 +127,7 @@ class MockAgent:
             )
             final_event = StreamEvent(id=event_id, role="assistant", llm_output=final_llm_chunk)
             yield final_event
-            time.sleep(self.sleep_time)
+            await asyncio.sleep(self.sleep_time)
             
             # --- Tool Result 阶段 ---
             if not is_last_round:
@@ -137,7 +137,7 @@ class MockAgent:
                 )
                 tool_event = StreamEvent(id=event_id, role="tool", tool_result=tool_res)
                 yield tool_event
-                time.sleep(self.sleep_time)
+                await asyncio.sleep(self.sleep_time)
 
 async def run_agent_cli(args):
     """
