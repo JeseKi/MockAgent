@@ -9,7 +9,7 @@ import sys
 import asyncio
 from typing import AsyncGenerator, Union
 
-from scheams import LLMOutputDelta, ChoiceDelta, LLMOutputChunk, StreamEvent, ToolCall, ToolResult, Function, Usage
+from schemas import LLMOutputDelta, ChoiceDelta, LLMOutputChunk, StreamEvent, ToolCall, ToolResult, Function, Usage
 
 class MockAgent:
     """
