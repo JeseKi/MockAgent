@@ -7,7 +7,7 @@ import argparse
 import re
 import sys
 import asyncio
-from typing import Union
+from typing import AsyncGenerator, Union
 
 from scheams import LLMOutputDelta, ChoiceDelta, LLMOutputChunk, StreamEvent, ToolCall, ToolResult, Function, Usage
 
@@ -63,7 +63,7 @@ class MockAgent:
         
         return full_text
 
-    async def stream(self):
+    async def stream(self) -> AsyncGenerator[StreamEvent, None]:
         """
         主要的生成器方法，用于按顺序产生统一的 StreamEvent 事件流。
         """
@@ -85,7 +85,7 @@ class MockAgent:
                 choice = ChoiceDelta(delta=delta)
                 llm_chunk = LLMOutputChunk(id=chat_id, choices=[choice], created=created_time, model=model_name)
                 event = StreamEvent(id=event_id, role="assistant", llm_output=llm_chunk)
-                yield f"data: {event.model_dump_json(by_alias=True)}\n\n"
+                yield event
 
             # 2. 流式输出 'content'
             full_content = ""
@@ -95,7 +95,7 @@ class MockAgent:
                 choice = ChoiceDelta(delta=delta)
                 llm_chunk = LLMOutputChunk(id=chat_id, choices=[choice], created=created_time, model=model_name)
                 event = StreamEvent(id=event_id, role="assistant", llm_output=llm_chunk)
-                yield f"data: {event.model_dump_json(by_alias=True)}\n\n"
+                yield event
 
             # 3. 构建并 yield 最终的 LLM 块 (包含 tool_calls 或 stop)
             final_delta = LLMOutputDelta()
@@ -126,7 +126,7 @@ class MockAgent:
                 )
             )
             final_event = StreamEvent(id=event_id, role="assistant", llm_output=final_llm_chunk)
-            yield f"data: {final_event.model_dump_json(by_alias=True)}\n\n"
+            yield final_event
             time.sleep(self.sleep_time)
             
             # --- Tool Result 阶段 ---
@@ -136,10 +136,8 @@ class MockAgent:
                     content=self._generate_random_string(30)
                 )
                 tool_event = StreamEvent(id=event_id, role="tool", tool_result=tool_res)
-                yield f"data: {tool_event.model_dump_json(by_alias=True)}\n\n"
+                yield tool_event
                 time.sleep(self.sleep_time)
-
-        yield "data: [DONE]\n\n"
 
 async def run_agent_cli(args):
     """
@@ -153,28 +151,14 @@ async def run_agent_cli(args):
     is_reasoning_started = False
     is_content_started = False
 
-    async for event_str in mock_agent.stream():
+    async for event in mock_agent.stream():
+        # 在CLI中，我们仍然需要将事件序列化为JSON字符串以供verbose输出
+        event_str = f"data: {event.model_dump_json(by_alias=True)}\n\n"
+        
         if args.verbose:
             print(f"\033[90m{event_str.strip()}\033[0m")
 
-        if not event_str.startswith("data:"):
-            continue
-        
-        data_str = event_str[5:].strip()
-        if data_str == "[DONE]":
-            print("\n\n--- 模拟 Agent 数据流结束 ---")
-            break
-
-        try:
-            data = json.loads(data_str)
-        except json.JSONDecodeError:
-            continue
-        
-        try:
-            event = StreamEvent.model_validate(data)
-        except Exception:
-            continue
-
+        # 处理事件对象
         if event.role == "tool" and event.tool_result:
             print(f"\n\033[1;33m[工具结果]\033[0m ID: {event.tool_result.tool_call_id}")
             print(f"  \033[33m↪ {event.tool_result.content}\033[0m\n")
@@ -215,6 +199,9 @@ async def run_agent_cli(args):
                     print(f"\n\033[1;35m[工具调用]\033[0m \n  函数: {func.name}\n  参数: {func.arguments}")
                 
                 print() # 在一轮结束后增加额外的空行
+                
+    # 当生成器完成时，表示流已结束
+    print("\n\n--- 模拟 Agent 数据流结束 ---")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="运行一个模拟的流式 Agent。")
